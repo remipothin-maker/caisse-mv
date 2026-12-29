@@ -24,7 +24,7 @@ main{padding:14px;max-width:640px;margin:auto}
 .sect h2+.poste{border-top:0}
 .num{flex:none;width:46px;height:38px;border-radius:9px;background:var(--c);color:#fff;font-weight:700;display:grid;place-items:center}
 .poste .lib{flex:1;min-width:0}.poste small,.mut{color:var(--mut);font-size:13.5px}.poste small{display:block}
-.poste .mt{text-align:right;font-weight:700;white-space:nowrap}
+.ag{display:block;overflow-wrap:anywhere}.poste .mt{text-align:right;font-weight:700;white-space:nowrap}
 .pos{color:#8a5200}.neg{color:var(--bad)}.zero,.okt{color:var(--g)}
 .lig{display:flex;align-items:center;gap:10px;padding:5px 0}.lig>span:first-child{flex:1}
 .lig .v{width:104px;text-align:right;color:var(--mut);white-space:nowrap}
@@ -84,6 +84,11 @@ const vide=x=>!x.obs&&!x.ok&&!tp(x).b&&!x.l.some(l=>aBil(l)||[l.esp,l.cb,l.chq].
 function tj(ds){const r={esp:0,cb:0,chq:0,tot:0,nb:0,mt:0,fini:0};for(const p of POSTES){const x=lire(ds,p.num),t=tp(x);for(const k of ['esp','cb','chq','tot','nb','mt'])r[k]=r2(r[k]+t[k]);if(x.ok)r.fini++;}return r;}
 function tf(ds){const f=J(ds).f;let nb=0,mt=0,s=false;for(const p of prix(ds)){const v=f[p*100];if(v!=null&&v!=='')s=true;nb+=num(v);mt+=num(v)*p;}return {nb,mt:r2(mt),s};}
 const aEnvoyer=ds=>POSTES.filter(p=>{const x=lire(ds,p.num);return x.ok&&!(x.env>=x.maj);}).length+(ds!==FK&&tf(ds).s&&!(J(ds).fenv>=J(ds).fmaj)?1:0);
+// Prénoms : reçus par fichier, gardés seulement sur ce téléphone, jamais renvoyés
+const agents=(ds,n)=>{const a=D.ag;if(!a)return [];const j=(a.jours||{})[ds];return (j&&j[n])||(a.postes||{})[n]||[];};
+function lireEquipes(txt){let o;try{o=JSON.parse(txt);}catch(e){}if(!o||o.type!=='equipes-miel-vert'||o.v!==1)throw new Error('ce n\'est pas le fichier des prénoms');if(+o.annee!==CFG.annee)throw new Error('fichier d\'une autre année');
+ const L=x=>{const r={};for(const p of POSTES)if(x&&Array.isArray(x[p.num]))r[p.num]=x[p.num].slice(0,10).map(n=>String(n).slice(0,40));return r;},g={maj:Date.now(),postes:L(o.postes),jours:{}};
+ for(const d of JJ)if(o.jours&&o.jours[d])g.jours[d]=L(o.jours[d]);D.ag=g;garder();}
 let tt;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',4200);}
 
 const champ=(k,v,dis,dec,lab)=>`<input data-n data-k="${k}" aria-label="${esc(lab)}" inputmode="${dec?'decimal':'numeric'}" autocomplete="off" placeholder="0" value="${esc(v??'')}"${dis?' disabled':''}>`;
@@ -92,19 +97,20 @@ function vListe(){const ds=S.ds,F=ds===FK;
  if(!F&&libre(ds))return h+'<div class="carte"><h2>Journée gratuite</h2>Aucune recette à contrôler ce jour.</div></main>';
  if(F)h+=`<div class="carte"><div class="lig"><span>Fonds remis à chaque poste</span>${champ('remis',D.remis,false,true,'Fonds remis à chaque poste')}</div><div class="mut">Saisissez-le une fois : il sert à calculer l'écart.</div></div>`;
  else{const cur=prix(ds).join('+');h+=`<div class="carte"><div class="lig"><span>Tarif du jour</span><select data-a="tarif" aria-label="Tarif du jour">${[['2','2 € seulement'],['5','5 € seulement'],['2+5','2 € et 5 €']].map(o=>`<option value="${o[0]}"${o[0]===cur?' selected':''}>${o[1]}</option>`).join('')}</select></div></div>`;}
+ if(!D.ag)h+='<button class="btn" data-a="prenoms" style="margin:0 0 14px">Afficher les prénoms des agents</button>';
  for(const s of CFG.secteurs)h+=`<section class="carte sect" style="--c:${s[1]}"><h2>${s[0]}</h2>${POSTES.filter(p=>p.sect===s[0]).map(p=>{const x=lire(ds,p.num),t=tp(x),v=vide(x),ec=F?(num(D.remis)&&!v?r2(t.esp-num(D.remis)):null):t.b?t.ec:null;
-  return `<button class="poste" data-a="poste" data-v="${p.num}"><span class="num">P${p.num}</span><span class="lib">B${p.bil} ${esc(p.lib)}<small>${eql(p.eq)}${!F&&hor(ds,p.eq)?' · '+hor(ds,p.eq):''}</small></span><span class="mt">${v?'<small>à contrôler</small>':eur(t.tot)+`<small class="${x.ok?'okt':'pos'}">${x.ok?'✓ terminé':'en cours'}</small>`+(ec!=null?`<small class="${cls(ec)}">écart ${sgn(ec)}</small>`:'')}</span></button>`;}).join('')}</section>`;
+  return `<button class="poste" data-a="poste" data-v="${p.num}"><span class="num">P${p.num}</span><span class="lib">${(a=>a.length?`<b class="ag">${a.map(esc).join(' · ')}</b>`:'')(agents(ds,p.num))}B${p.bil} ${esc(p.lib)}<small>${eql(p.eq)}${!F&&hor(ds,p.eq)?' · '+hor(ds,p.eq):''}</small></span><span class="mt">${v?'<small>à contrôler</small>':eur(t.tot)+`<small class="${x.ok?'okt':'pos'}">${x.ok?'✓ terminé':'en cours'}</small>`+(ec!=null?`<small class="${cls(ec)}">écart ${sgn(ec)}</small>`:'')}</span></button>`;}).join('')}</section>`;
  const t=tj(ds);
  if(F)h+=`<section class="carte"><h2>Synthèse</h2><div class="lig tot"><span>Total compté</span><b>${eur(t.tot)}</b></div></section>`;
  else h+=`<section class="carte"><h2>Synthèse du jour</h2><div class="lig"><span>Espèces</span>${eur(t.esp)}</div><div class="lig"><span>Carte bancaire</span>${eur(t.cb)}</div><div class="lig"><span>Chèques</span>${eur(t.chq)}</div><div class="lig tot"><span>Total encaissé</span><b>${eur(t.tot)}</b></div></section>
  <section class="carte"><h2>Billets vendus dans la journée</h2><div class="mut">Total du logiciel de billetterie.</div>${prix(ds).map(p=>`<div class="lig"><span>${esc((CFG.libJour[ds]||{})[p]||CFG.lib[p])} à ${e0(p)}</span>${champ('f.'+p*100,J(ds).f[p*100],false,false,'Billets à '+p+' euros')}</div>`).join('')}<div id="fr">${resF()}</div>${t.nb?'<button class="btn" data-a="report">Reprendre le total des postes ('+t.nb.toLocaleString('fr-FR')+')</button>':''}<button class="btn" data-a="sms">Préparer le SMS du soir</button></section>`;
- h+=`<details><summary>Options</summary><button class="btn" data-a="effacer">Effacer ${F?'le contrôle des fonds':'la saisie de ce jour'} sur le téléphone</button></details></main>`;
+ h+=`<details><summary>Options</summary>${D.ag?'<button class="btn" data-a="prenoms">Mettre à jour les prénoms des agents</button><button class="btn" data-a="sansPrenoms">Retirer les prénoms de ce téléphone</button>':''}<button class="btn" data-a="effacer">Effacer ${F?'le contrôle des fonds':'la saisie de ce jour'} sur le téléphone</button></details></main>`;
  return h+`<div class="bas"><div><div class="t">Terminés<b>${t.fini} / ${POSTES.length}</b></div><button class="btn pri" data-a="envoyer"></button></div></div>`;}
 function resF(){const f=tf(S.ds),t=tj(S.ds),ec=r2(t.tot-f.mt);return `<div class="lig tot"><span>Recette théorique</span><b>${eur(f.mt)}</b></div>${f.nb?`<div class="lig"><span>Écart encaissé − théorique</span><b class="${cls(ec)}">${sgn(ec)}</b></div>`:''}`;}
 function majEnvoi(){const b=document.querySelector('[data-a=envoyer]');if(!b)return;const n=aEnvoyer(S.ds),deja=POSTES.some(p=>lire(S.ds,p.num).env)||J(S.ds).fenv;b.disabled=!n&&!deja;b.textContent=n?'Envoyer vers Drive':deja?'Envoyer à nouveau':'Rien à envoyer';}
 function vPoste(){const ds=S.ds,F=ds===FK,p=POSTES.find(p=>p.num===S.p),x=lire(ds,p.num),k=!!x.ok;
  const den=(l,i,L)=>L.map(d=>`<div class="lig"><span>${d>=5?'Billet':'Pièce'} ${d<1?eur(d):e0(d)}</span>${champ(`l.${i}.bl.${dk(d)}`,(l.bl||{})[dk(d)],k,false,'Nombre de '+d+' euros')}<span class="v" data-v="${i}.${dk(d)}"></span></div>`).join('');
- let h=`<header style="background:${p.c}"><button class="ret" data-a="retour" aria-label="Retour">‹</button><h1>P${p.num} · ${esc(p.sect)}<small>B${p.bil} ${esc(p.lib)} · ${eql(p.eq)} · ${F?'fonds de caisse':esc(dl(ds))}</small></h1></header><main>`;
+ let h=`<header style="background:${p.c}"><button class="ret" data-a="retour" aria-label="Retour">‹</button><h1>P${p.num} · ${esc(agents(ds,p.num).join(' · ')||p.sect)}<small>${agents(ds,p.num).length?esc(p.sect)+' · ':''}B${p.bil} ${esc(p.lib)} · ${eql(p.eq)} · ${F?'fonds de caisse':esc(dl(ds))}</small></h1></header><main>`;
  if(k)h+=`<div class="note ok"><b>Contrôle terminé à ${hm(x.ok)}</b><button class="btn" data-a="rouvrir">Modifier ce contrôle</button></div>`;
  x.l.forEach((l,i)=>{const n=x.l.length>1?' — caisse '+(i+1):'';
   h+=`<section class="carte"><h2>Espèces${n}</h2>${den(l,i,DEN.filter(d=>d>=1))}<details${DEN.some(d=>d<1&&num((l.bl||{})[dk(d)]))?' open':''}><summary>Centimes</summary>${den(l,i,DEN.filter(d=>d<1))}</details>
@@ -146,6 +152,8 @@ const A={
  rouvrir:()=>{const x=PO(S.ds,S.p);delete x.ok;x.maj=Date.now();garder();rendre(true);},
  report:()=>{const j=J(S.ds),r={};for(const p of POSTES){const b=lire(S.ds,p.num).b;for(const c in b)r[c]=(r[c]||0)+num(b[c]);}for(const c in r)j.f[c]=String(r[c]);j.fmaj=Date.now();garder();rendre();},
  effacer:()=>{if(!confirm('Effacer cette saisie du téléphone ? Ce qui a déjà été repris sur le PC n\'est pas supprimé.'))return;delete D.j[S.ds];garder();rendre(true);},
+ prenoms:()=>{const i=document.createElement('input');i.type='file';i.accept='.txt,text/plain';i.onchange=async()=>{if(!i.files[0])return;try{lireEquipes(await i.files[0].text());rendre();toast('Prénoms des agents affichés.');}catch(e){toast('Non repris : '+e.message+'.');}};i.click();},
+ sansPrenoms:()=>{if(!confirm('Retirer les prénoms de ce téléphone ?'))return;delete D.ag;garder();rendre();},
  sms:()=>{const f=tf(S.ds),t=tj(S.ds),d=pd(S.ds);if(!f.nb)return toast('Saisissez d\'abord les billets vendus dans la journée.');
   const n=x=>x.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g,' '),L=['Miel Vert '+CFG.annee+' - '+dl(S.ds)+' :'],P=prix(S.ds).filter(p=>num(J(S.ds).f[p*100]));
   for(const p of P){const l=(CFG.libJour[S.ds]||{})[p]||CFG.lib[p];L.push(n(num(J(S.ds).f[p*100]))+' entrées'+(/entrée/i.test(l)?'':' '+l.toLowerCase())+' à '+p+' €');}
